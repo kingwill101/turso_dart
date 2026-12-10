@@ -33,6 +33,11 @@ impl Connection {
         stmt.query(params).await
     }
 
+    pub fn is_autocommit(&self) -> Result<bool> {
+        let conn = self.inner.as_ref().ok_or(Error::new(INNER_NOT_SET))?;
+        Ok(conn.get_auto_commit())
+    }
+
     pub async fn execute(&self, sql: &str, params: Params) -> Result<u64> {
         let mut stmt = self.prepare(sql).await?;
         stmt.execute(params).await

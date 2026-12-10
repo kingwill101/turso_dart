@@ -48,12 +48,21 @@ impl Transaction {
     }
 
     pub async fn commit(self) -> Result<()> {
-        let _ = self.conn.execute("COMMIT", Params::None).await;
-        Ok(())
+        match self.conn.execute("COMMIT", Params::None).await {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                // COMMIT consumes the transaction handle. Explicitly clean up
+                // the connection state before returning the commit error.
+                let _ = self.conn.execute("ROLLBACK", Params::None).await;
+                Err(error)
+            }
+        }
     }
 
     pub async fn rollback(self) -> Result<()> {
-        self.conn.execute("ROLLBACK", Params::None).await?;
+        if !self.conn.is_autocommit()? {
+            self.conn.execute("ROLLBACK", Params::None).await?;
+        }
         Ok(())
     }
 }
