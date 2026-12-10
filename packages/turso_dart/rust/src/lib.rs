@@ -11,7 +11,7 @@ use crate::{
     database::{Database, LocalDb, LocalDbConfig},
     error::Error,
     ffi_helpers::{c_char_to_str, convert_rows_to_json, json_to_params},
-    ffi_response::{FFIBoolResponse, FFIResponse, FFIStringResponse},
+    ffi_response::{FFIBoolResponse, FFIResponse, FFIStringResponse, FFIU64Response},
     statement::Statement,
     sync::{SyncDatabase, SyncDb, SyncDbConfig},
     transaction::{Transaction, TransactionBehavior},
@@ -182,22 +182,19 @@ pub extern "C" fn connection_execute(
     conn_ptr: *mut c_void,
     sql: *const c_char,
     params_json: *const c_char,
-) -> FFIResponse {
+) -> FFIU64Response {
     let connection = unsafe { &*(conn_ptr as *mut Connection) };
     let sql = match unsafe { c_char_to_str(sql) } {
         Ok(json) => json,
-        Err(e) => return FFIResponse::err(e),
+        Err(e) => return FFIU64Response::err(e),
     };
     let params = match json_to_params(params_json) {
         Ok(params) => params,
-        Err(e) => return FFIResponse::err(e),
+        Err(e) => return FFIU64Response::err(e),
     };
-    match runtime().block_on(async {
-        connection.execute(sql, params).await?;
-        Ok(())
-    }) {
-        Ok(()) => FFIResponse::ok(std::ptr::null_mut()),
-        Err(e) => FFIResponse::err(e),
+    match runtime().block_on(async { connection.execute(sql, params).await }) {
+        Ok(changes) => FFIU64Response::ok(changes),
+        Err(e) => FFIU64Response::err(e),
     }
 }
 
@@ -297,6 +294,15 @@ pub extern "C" fn connection_transaction(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn connection_is_autocommit(conn_ptr: *mut c_void) -> FFIBoolResponse {
+    let connection = unsafe { &*(conn_ptr as *mut Connection) };
+    match connection.is_autocommit() {
+        Ok(value) => FFIBoolResponse::ok(value),
+        Err(error) => FFIBoolResponse::err(error),
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn connection_dispose(conn_ptr: *mut c_void) {
     if !conn_ptr.is_null() {
         let _ = unsafe { Box::from_raw(conn_ptr as *mut Connection) };
@@ -326,19 +332,78 @@ pub extern "C" fn statement_query(
 pub extern "C" fn statement_execute(
     stmt_ptr: *mut c_void,
     params_json: *const c_char,
-) -> FFIResponse {
+) -> FFIU64Response {
     let statement = unsafe { &mut *(stmt_ptr as *mut Statement) };
     let params = match json_to_params(params_json) {
         Ok(params) => params,
-        Err(e) => return FFIResponse::err(e),
+        Err(e) => return FFIU64Response::err(e),
     };
-    match runtime().block_on(async {
-        statement.execute(params).await?;
-        Ok(())
-    }) {
-        Ok(()) => FFIResponse::ok(std::ptr::null_mut()),
-        Err(e) => FFIResponse::err(e),
+    match runtime().block_on(async { statement.execute(params).await }) {
+        Ok(changes) => FFIU64Response::ok(changes),
+        Err(e) => FFIU64Response::err(e),
     }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_column_count(stmt_ptr: *mut c_void) -> FFIU64Response {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    FFIU64Response::ok(statement.column_count() as u64)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_column_name(stmt_ptr: *mut c_void, index: u64) -> FFIStringResponse {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    let index = match usize::try_from(index) {
+        Ok(index) => index,
+        Err(_) => return FFIStringResponse::err(Error::new("column index is too large")),
+    };
+    match statement.column_name(index) {
+        Ok(name) => FFIStringResponse::ok(name),
+        Err(error) => FFIStringResponse::err(error),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_column_names(stmt_ptr: *mut c_void) -> FFIStringResponse {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    match serde_json::to_string(&statement.column_names()) {
+        Ok(names) => FFIStringResponse::ok(names),
+        Err(error) => FFIStringResponse::err(Error::new(&error.to_string())),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_columns(stmt_ptr: *mut c_void) -> FFIStringResponse {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    let columns = statement
+        .columns()
+        .into_iter()
+        .map(|column| {
+            serde_json::json!({
+                "name": column.name,
+                "decl_type": column.decl_type,
+            })
+        })
+        .collect::<Vec<_>>();
+    match serde_json::to_string(&columns) {
+        Ok(columns) => FFIStringResponse::ok(columns),
+        Err(error) => FFIStringResponse::err(Error::new(&error.to_string())),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_reset(stmt_ptr: *mut c_void) -> FFIResponse {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    match statement.reset() {
+        Ok(()) => FFIResponse::ok(std::ptr::null_mut()),
+        Err(error) => FFIResponse::err(error),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn statement_n_change(stmt_ptr: *mut c_void) -> FFIU64Response {
+    let statement = unsafe { &*(stmt_ptr as *mut Statement) };
+    FFIU64Response::ok(statement.n_change())
 }
 
 #[unsafe(no_mangle)]

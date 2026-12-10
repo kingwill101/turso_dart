@@ -32,6 +32,49 @@ class Statement implements Finalizable {
     g.statement_dispose(_handle);
   }
 
+  int get columnCount {
+    final g.FFIU64Response(:value, :error_message) = g.statement_column_count(
+      _ptr,
+    );
+    checkIfError(error_message);
+    return value;
+  }
+
+  String columnName(int index) {
+    final result = g.statement_column_name(_ptr, index);
+    final g.FFIStringResponse(:value, :error_message) = result;
+    checkIfError(error_message);
+    final name = value.toDartString();
+    g.free_string(value);
+    return name;
+  }
+
+  List<String> get columnNames {
+    final result = g.statement_column_names(_ptr);
+    final g.FFIStringResponse(:value, :error_message) = result;
+    checkIfError(error_message);
+    final names = (jsonDecode(value.toDartString()) as List).cast<String>();
+    g.free_string(value);
+    return names;
+  }
+
+  List<StatementColumn> get columns {
+    final result = g.statement_columns(_ptr);
+    final g.FFIStringResponse(:value, :error_message) = result;
+    checkIfError(error_message);
+    final columns = (jsonDecode(value.toDartString()) as List)
+        .cast<Map<String, dynamic>>()
+        .map(
+          (column) => StatementColumn(
+            name: column['name'] as String,
+            declType: column['decl_type'] as String?,
+          ),
+        )
+        .toList();
+    g.free_string(value);
+    return columns;
+  }
+
   List<Map<String, dynamic>> query({Params? params}) {
     return using((arena) {
       final result = g.statement_query(
@@ -42,20 +85,41 @@ class Statement implements Finalizable {
       checkIfError(error_message);
       final json = value.toDartString();
       final rows = (jsonDecode(json) as List).cast<Map<String, dynamic>>();
+      g.free_string(value);
       return rows;
     });
   }
 
-  void execute({Params? params}) {
+  int execute({Params? params}) {
     return using((arena) {
       final result = g.statement_execute(
         _ptr,
         params?.encode()?.toNativeUtf8(allocator: arena).cast() ?? nullptr,
       );
-      final g.FFIResponse(:error_message) = result;
+      final g.FFIU64Response(:value, :error_message) = result;
       checkIfError(error_message);
+      return value;
     });
+  }
+
+  void reset() {
+    final result = g.statement_reset(_ptr);
+    final g.FFIResponse(:error_message) = result;
+    checkIfError(error_message);
+  }
+
+  int get changes {
+    final g.FFIU64Response(:value, :error_message) = g.statement_n_change(_ptr);
+    checkIfError(error_message);
+    return value;
   }
 }
 
 Statement newStatement(Pointer<Void> ptr) => Statement._(ptr);
+
+class StatementColumn {
+  const StatementColumn({required this.name, required this.declType});
+
+  final String name;
+  final String? declType;
+}

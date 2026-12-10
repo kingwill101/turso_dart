@@ -67,3 +67,25 @@ impl FFIStringResponse {
         }
     }
 }
+
+#[repr(C)]
+pub struct FFIU64Response {
+    pub value: u64,
+    pub error_message: *mut c_char,
+}
+
+impl FFIU64Response {
+    pub fn ok(value: u64) -> FFIU64Response {
+        FFIU64Response {
+            value,
+            error_message: std::ptr::null_mut(),
+        }
+    }
+
+    pub fn err(e: Error) -> FFIU64Response {
+        FFIU64Response {
+            value: 0,
+            error_message: CString::new(e.message).unwrap().into_raw(),
+        }
+    }
+}

@@ -18,6 +18,11 @@ typedef struct FFIStringResponse {
   char *error_message;
 } FFIStringResponse;
 
+typedef struct FFIU64Response {
+  uint64_t value;
+  char *error_message;
+} FFIU64Response;
+
 struct FFIResponse init(void);
 
 struct FFIResponse connect_local(const char *config_json);
@@ -34,7 +39,7 @@ void database_dispose(void *db_ptr);
 
 struct FFIStringResponse connection_query(void *conn_ptr, const char *sql, const char *params_json);
 
-struct FFIResponse connection_execute(void *conn_ptr, const char *sql, const char *params_json);
+struct FFIU64Response connection_execute(void *conn_ptr, const char *sql, const char *params_json);
 
 struct FFIResponse connection_execute_batch(void *conn_ptr, const char *sql);
 
@@ -46,11 +51,25 @@ struct FFIResponse connection_prepare_execute_batch(void *conn_ptr, const char *
 
 struct FFIResponse connection_transaction(void *conn_ptr, const char *behavior);
 
+struct FFIBoolResponse connection_is_autocommit(void *conn_ptr);
+
 void connection_dispose(void *conn_ptr);
 
 struct FFIStringResponse statement_query(void *stmt_ptr, const char *params_json);
 
-struct FFIResponse statement_execute(void *stmt_ptr, const char *params_json);
+struct FFIU64Response statement_execute(void *stmt_ptr, const char *params_json);
+
+struct FFIU64Response statement_column_count(void *stmt_ptr);
+
+struct FFIStringResponse statement_column_name(void *stmt_ptr, uint64_t index);
+
+struct FFIStringResponse statement_column_names(void *stmt_ptr);
+
+struct FFIStringResponse statement_columns(void *stmt_ptr);
+
+struct FFIResponse statement_reset(void *stmt_ptr);
+
+struct FFIU64Response statement_n_change(void *stmt_ptr);
 
 void statement_dispose(void *stmt_ptr);
 

@@ -34,6 +34,13 @@ class Connection implements Finalizable {
     g.connection_dispose(_handle);
   }
 
+  /// Whether the engine is currently outside an explicit transaction.
+  bool get isAutocommit {
+    final result = g.connection_is_autocommit(_ptr);
+    checkIfError(result.error_message);
+    return result.value;
+  }
+
   List<Map<String, dynamic>> query(String sql, {Params? params}) {
     return using((arena) {
       final result = g.connection_query(
@@ -50,12 +57,24 @@ class Connection implements Finalizable {
     });
   }
 
-  void execute(String sql, {Params? params}) {
+  int execute(String sql, {Params? params}) {
     return using((arena) {
       final result = g.connection_execute(
         _ptr,
         sql.toNativeUtf8(allocator: arena).cast(),
         params?.encode()?.toNativeUtf8(allocator: arena).cast() ?? nullptr,
+      );
+      final g.FFIU64Response(:value, :error_message) = result;
+      checkIfError(error_message);
+      return value;
+    });
+  }
+
+  void executeBatch(String sql) {
+    return using((arena) {
+      final result = g.connection_execute_batch(
+        _ptr,
+        sql.toNativeUtf8(allocator: arena).cast(),
       );
       final g.FFIResponse(:error_message) = result;
       checkIfError(error_message);
@@ -71,6 +90,29 @@ class Connection implements Finalizable {
       final g.FFIResponse(:ptr, :error_message) = result;
       checkIfError(error_message);
       return newStatement(ptr);
+    });
+  }
+
+  Statement prepareCached(String sql) {
+    return using((arena) {
+      final result = g.connection_prepare_cached(
+        _ptr,
+        sql.toNativeUtf8(allocator: arena).cast(),
+      );
+      final g.FFIResponse(:ptr, :error_message) = result;
+      checkIfError(error_message);
+      return newStatement(ptr);
+    });
+  }
+
+  void prepareExecuteBatch(String sql) {
+    return using((arena) {
+      final result = g.connection_prepare_execute_batch(
+        _ptr,
+        sql.toNativeUtf8(allocator: arena).cast(),
+      );
+      final g.FFIResponse(:error_message) = result;
+      checkIfError(error_message);
     });
   }
 
