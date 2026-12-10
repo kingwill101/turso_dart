@@ -1,6 +1,6 @@
 use std::{
     io::ErrorKind,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Weak},
     task::Waker,
 };
 
@@ -45,7 +45,9 @@ impl IoWorker {
         });
 
         // Spin a separate Tokio runtime on its own thread to process IO queue.
-        let worker_clone = worker.clone();
+        // The receiving thread must not keep its own sender alive while idle.
+        // Dropping the last client then closes rx and lets the thread exit.
+        let worker_ref = Arc::downgrade(&worker);
         std::thread::Builder::new()
             .name("turso-sync-io".to_string())
             .spawn(move || {
@@ -55,7 +57,7 @@ impl IoWorker {
                     .expect("failed to build IO runtime");
 
                 rt.block_on(async move {
-                    IoWorker::run_loop(worker_clone, rx, wakers).await;
+                    IoWorker::run_loop(worker_ref, rx, wakers).await;
                 });
             })
             .expect("failed to spawn IO worker thread");
@@ -86,7 +88,7 @@ impl IoWorker {
     }
 
     async fn run_loop(
-        this: Arc<IoWorker>,
+        worker: Weak<IoWorker>,
         mut rx: mpsc::UnboundedReceiver<()>,
         wakers: Arc<Mutex<Vec<Waker>>>,
     ) {
@@ -102,6 +104,9 @@ impl IoWorker {
             Client::builder(TokioExecutor::new()).build::<_, Full<Bytes>>(https);
 
         while rx.recv().await.is_some() {
+            let Some(this) = worker.upgrade() else {
+                break;
+            };
             // Process all pending items in the sync IO queue.
             let mut made_progress = false;
             loop {
