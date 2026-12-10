@@ -5,6 +5,8 @@ import 'package:turso_dart/src/ffi.g.dart' as g;
 import 'package:turso_dart/src/helpers.dart';
 import 'package:turso_dart/src/statement.dart';
 
+export 'package:turso_dart/src/transaction_behavior.dart';
+
 class Transaction implements Finalizable {
   Transaction._(this._ptr) {
     _finalizer.attach(this, _ptr.cast(), detach: this);
@@ -52,9 +54,3 @@ class Transaction implements Finalizable {
 }
 
 Transaction newTransaction(Pointer<Void> ptr) => Transaction._(ptr);
-
-enum TransactionBehavior {
-  deferred,
-  immediate,
-  exclusive,
-}
