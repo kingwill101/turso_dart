@@ -7,8 +7,8 @@ import 'package:turso_dart/src/helpers.dart';
 import 'package:turso_dart/src/params.dart';
 
 class Statement implements Finalizable {
-  Statement._(this._ptr) {
-    _finalizer.attach(this, _ptr.cast(), detach: this);
+  Statement._(this._handle) {
+    _finalizer.attach(this, _handle.cast(), detach: this);
   }
 
   static final NativeFinalizer _finalizer = NativeFinalizer(
@@ -17,7 +17,20 @@ class Statement implements Finalizable {
     ).cast(),
   );
 
-  final Pointer<Void> _ptr;
+  final Pointer<Void> _handle;
+  bool _closed = false;
+  Pointer<Void> get _ptr {
+    if (_closed) throw StateError('Statement is closed');
+    return _handle;
+  }
+
+  /// Releases this statement. Repeated calls are harmless.
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _finalizer.detach(this);
+    g.statement_dispose(_handle);
+  }
 
   List<Map<String, dynamic>> query({Params? params}) {
     return using((arena) {

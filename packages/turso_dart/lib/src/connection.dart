@@ -9,8 +9,8 @@ import 'package:turso_dart/src/statement.dart';
 import 'package:turso_dart/src/transaction.dart';
 
 class Connection implements Finalizable {
-  Connection._(this._ptr) {
-    _finalizer.attach(this, _ptr.cast(), detach: this);
+  Connection._(this._handle) {
+    _finalizer.attach(this, _handle.cast(), detach: this);
   }
 
   static final NativeFinalizer _finalizer = NativeFinalizer(
@@ -19,7 +19,20 @@ class Connection implements Finalizable {
     ).cast(),
   );
 
-  final Pointer<Void> _ptr;
+  final Pointer<Void> _handle;
+  bool _closed = false;
+  Pointer<Void> get _ptr {
+    if (_closed) throw StateError('Connection is closed');
+    return _handle;
+  }
+
+  /// Releases this connection. Repeated calls are harmless.
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _finalizer.detach(this);
+    g.connection_dispose(_handle);
+  }
 
   List<Map<String, dynamic>> query(String sql, {Params? params}) {
     return using((arena) {
