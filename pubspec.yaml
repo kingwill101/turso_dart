@@ -2,7 +2,7 @@ name: turso
 environment:
   sdk: ">=3.12.0 <4.0.0"
 dev_dependencies:
-  melos: ^7.8.1
+  melos: ^8.10.2
 melos:
 workspace:
   - packages/turso_dart
