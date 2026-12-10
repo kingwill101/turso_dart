@@ -2,7 +2,6 @@ use std::{
     pin::Pin,
     sync::Arc,
     task::{Context, Poll},
-    time::Duration,
 };
 
 use bytes::Bytes;
@@ -125,8 +124,8 @@ impl SyncDb {
                 .clone()
                 .unwrap_or_else(|| DEFAULT_CLIENT_NAME.to_string()),
             long_poll_timeout_ms: config
-                .long_poll_timeout
-                .map(|d| d.as_millis().min(u32::MAX as u128) as u32),
+                .long_poll_timeout_ms
+                .map(|millis| millis.min(u32::MAX as u64) as u32),
             bootstrap_if_empty: config.bootstrap_if_empty,
             reserved_bytes,
             partial_sync_opts: config.partial_sync_config_experimental.clone(),
@@ -165,8 +164,9 @@ pub struct SyncDbConfig {
     auth_token: Option<String>,
     // Optional custom client identifier used by the sync engine for telemetry/tracing.
     client_name: Option<String>,
-    // Optional long-poll timeout when waiting for server changes.
-    long_poll_timeout: Option<Duration>,
+    // Optional long-poll timeout in milliseconds, matching Dart's JSON form.
+    #[serde(rename = "long_poll_timeout")]
+    long_poll_timeout_ms: Option<u64>,
     // Whether to bootstrap a database if it's empty (download schema and initial data).
     bootstrap_if_empty: bool,
     // Partial sync configuration (EXPERIMENTAL).
@@ -320,4 +320,24 @@ fn normalize_base_url(input: &str) -> std::result::Result<String, String> {
     // Ensure no trailing slash to make join predictable.
     let base = s.trim_end_matches('/').to_string();
     Ok(base)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SyncDbConfig;
+
+    #[test]
+    fn long_poll_timeout_is_deserialized_as_milliseconds() {
+        let config: SyncDbConfig = serde_json::from_str(
+            r#"{"path":":memory:","long_poll_timeout":1250,"bootstrap_if_empty":false,"experimental_index_method":false}"#,
+        )
+        .unwrap();
+        assert_eq!(config.long_poll_timeout_ms, Some(1250));
+
+        let config: SyncDbConfig = serde_json::from_str(
+            r#"{"path":":memory:","bootstrap_if_empty":false,"experimental_index_method":false}"#,
+        )
+        .unwrap();
+        assert_eq!(config.long_poll_timeout_ms, None);
+    }
 }
