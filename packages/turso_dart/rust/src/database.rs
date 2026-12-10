@@ -40,9 +40,14 @@ impl LocalDb {
                 experimental_features: features,
                 async_io: true,
                 encryption: encryption,
-                vfs: config.vfs.clone(),
+                vfs: config
+                    .vfs
+                    .as_deref()
+                    .map_or_else(Default::default, parse_vfs),
                 io: None,
                 db_file: None,
+                page_codec: None,
+                open_flags: Default::default(),
             });
         while let Some(io_c) = db.open()?.io() {
             // At this point IO must already be created
@@ -89,6 +94,16 @@ impl LocalDb {
             return None;
         }
         Some(features.join(","))
+    }
+}
+
+fn parse_vfs(vfs: &str) -> turso_sdk_kit::IoBackend {
+    match vfs {
+        "memory" => turso_sdk_kit::IoBackend::Memory,
+        "syscall" => turso_sdk_kit::IoBackend::Syscall,
+        "io_uring" => turso_sdk_kit::IoBackend::IoUring,
+        "experimental_win_iocp" => turso_sdk_kit::IoBackend::IOCP,
+        other => turso_sdk_kit::IoBackend::Other(other.to_owned()),
     }
 }
 

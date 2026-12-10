@@ -98,9 +98,11 @@ impl SyncDb {
             // IMPORTANT: async IO must be turned on to delegate IO to this layer.
             async_io: true,
             encryption: None,
-            vfs: None,
+            vfs: Default::default(),
             io: None,
             db_file: None,
+            page_codec: None,
+            open_flags: Default::default(),
         };
 
         let url = if let Some(remote_url) = &config.remote_url {
@@ -131,6 +133,7 @@ impl SyncDb {
             remote_encryption_key: config.remote_encryption_key.clone(),
             push_operations_threshold: None,
             pull_bytes_threshold: None,
+            logical_mvcc_pull: None,
         };
 
         // Create sync wrapper.
