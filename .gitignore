@@ -121,4 +121,9 @@ app.*.symbols
 # rust
 /target
 
+# Locally generated browser vendor dependencies and large served assets
+/packages/turso_dart/tool/browser-vendor/node_modules/
+packages/turso_dart/example/web/turso/
+/packages/turso_dart/test/turso/
+
 .DS_Store

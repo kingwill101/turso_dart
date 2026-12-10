@@ -1,0 +1,9 @@
+{
+  "name": "turso-dart-browser-vendor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned browser distribution source for turso_dart",
+  "dependencies": {
+    "@tursodatabase/database-wasm": "0.8.4"
+  }
+}
