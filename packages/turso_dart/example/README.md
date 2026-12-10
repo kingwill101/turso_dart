@@ -1,17 +1,18 @@
-# turso_dart_example
+# Turso Flutter example
 
-Demonstrates how to use the turso_dart package.
+The app opens `:memory:`, inserts `Alice` with a bound SQL parameter, queries
+the row and closes the database. It uses the same Dart code on native and web.
 
-## Getting Started
+For web, from this directory:
 
-This project is a starting point for a Flutter application.
+```sh
+node ../tool/setup-browser.mjs web/turso
+flutter run -d chrome --no-web-resources-cdn \
+  --web-header=Cross-Origin-Opener-Policy=same-origin \
+  --web-header=Cross-Origin-Embedder-Policy=require-corp
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The screen should show **Read from Turso: Alice**. To deploy the example,
+build with `flutter build web --release --no-web-resources-cdn`, serve
+`build/web` over HTTPS, and send the same two response headers from your web
+server. See [browser setup](../tool/README.md) for asset and test details.

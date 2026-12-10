@@ -1,70 +1,46 @@
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:turso_dart/isolate.dart';
+import 'package:turso_dart/async.dart' as turso;
 
-void main() async {
-  final path = await getApplicationSupportDirectory();
-  final db = await connect(LocalDbConfig('${path.path}/new.db'));
-  final conn = await db.connect();
-  await conn.execute(
-    "CREATE TABLE IF NOT EXISTS test (id INTEGER PRIMARY KEY, name TEXT)",
-  );
-  await conn.execute(
-    "INSERT INTO test (name) VALUES (?1)",
-    params: Params.positional(["Alice"]),
-  );
-  await conn.execute(
-    "INSERT INTO test (name) VALUES (:name)",
-    params: Params.named({":name": "Bob"}),
-  );
-  print(await conn.query("SELECT * FROM test"));
-  final stmt = await conn.prepare("SELECT * FROM test where id = ?1");
-  print(await stmt.query(params: Params.positional([1])));
-  final tx = await conn.transaction();
-  await (await tx.prepare(
-    "INSERT INTO test (name) VALUES (:name)",
-  )).execute(params: Params.named({":name": "Charlie"}));
-  await tx.commit();
-  print(await conn.query("SELECT * FROM test"));
-  runApp(const MyApp());
-}
+void main() => runApp(const MaterialApp(home: DatabaseExample()));
 
-class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+class DatabaseExample extends StatefulWidget {
+  const DatabaseExample({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  State<DatabaseExample> createState() => _DatabaseExampleState();
 }
 
-class _MyAppState extends State<MyApp> {
-  @override
-  void initState() {
-    super.initState();
+class _DatabaseExampleState extends State<DatabaseExample> {
+  late final result = _query();
+
+  Future<String> _query() async {
+    final db = await turso.openLocal(turso.LocalDbConfig(':memory:'));
+    try {
+      final conn = await db.connect();
+      await conn.execute('CREATE TABLE users(name TEXT)');
+      await conn.execute(
+        'INSERT INTO users VALUES (?)',
+        params: const turso.Params.positional(['Alice']),
+      );
+      final users = await conn.query('SELECT name FROM users');
+      return 'Read from Turso: ${users.rows.single.single}';
+    } finally {
+      await db.close();
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    const textStyle = TextStyle(fontSize: 25);
-    const spacerSmall = SizedBox(height: 10);
-    return MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Native Packages')),
-        body: SingleChildScrollView(
-          child: Container(
-            padding: const .all(10),
-            child: Column(
-              children: [
-                const Text(
-                  'This calls a native function through FFI that is shipped as source in the package. '
-                  'The native code is built as part of the Flutter Runner build.',
-                  style: textStyle,
-                  textAlign: .center,
-                ),
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Turso in-memory database')),
+    body: Center(
+      child: FutureBuilder<String>(
+        future: result,
+        builder: (context, snapshot) => Text(
+          snapshot.hasError
+              ? 'Unable to open or query Turso: ${snapshot.error}'
+              : snapshot.data ?? 'Opening database…',
         ),
       ),
-    );
-  }
+    ),
+  );
 }
