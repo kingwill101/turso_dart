@@ -5,6 +5,7 @@ import 'package:ffi/ffi.dart';
 import 'package:turso_dart/src/ffi.g.dart' as g;
 import 'package:turso_dart/src/helpers.dart';
 import 'package:turso_dart/src/params.dart';
+import 'package:turso_dart/src/query_result.dart';
 
 class Statement implements Finalizable {
   Statement._(this._handle) {
@@ -30,6 +31,30 @@ class Statement implements Finalizable {
     _closed = true;
     _finalizer.detach(this);
     g.statement_dispose(_handle);
+  }
+
+  /// Queries rows without losing duplicate column labels or binary values.
+  QueryResult queryResult({Params? params}) {
+    return using((arena) {
+      final result = g.statement_query_result(
+        _ptr,
+        params?.encode()?.toNativeUtf8(allocator: arena).cast() ?? nullptr,
+      );
+      final g.FFIStringResponse(:value, :error_message) = result;
+      checkIfError(error_message);
+      try {
+        final decoded =
+            jsonDecode(value.toDartString()) as Map<String, Object?>;
+        return QueryResult(
+          (decoded['columns']! as List<Object?>).cast<String>(),
+          (decoded['rows']! as List<Object?>).cast<List<Object?>>().map(
+            (row) => row.map(_decodeSqlValue),
+          ),
+        );
+      } finally {
+        g.free_string(value);
+      }
+    });
   }
 
   int get columnCount {
@@ -114,6 +139,15 @@ class Statement implements Finalizable {
     return value;
   }
 }
+
+Object? _decodeSqlValue(Object? value) => switch (value) {
+  {r'$blob': final String bytes} => base64Decode(bytes),
+  {r'$real': 'Infinity'} => double.infinity,
+  {r'$real': '-Infinity'} => double.negativeInfinity,
+  {r'$real': 'NaN'} => double.nan,
+  null || num() || String() => value,
+  _ => throw FormatException('Unknown SQL value: $value'),
+};
 
 Statement newStatement(Pointer<Void> ptr) => Statement._(ptr);
 

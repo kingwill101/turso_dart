@@ -58,6 +58,28 @@ pub async fn convert_rows_to_json(rows: &mut Rows) -> Result<String> {
     serde_json::to_string(&rows_json).map_err(|e| Error::new(&e.to_string()))
 }
 
+pub async fn convert_rows_to_ordered_json(rows: &mut Rows) -> Result<String> {
+    #[derive(serde::Serialize)]
+    struct OrderedResult {
+        columns: Vec<String>,
+        rows: Vec<Vec<JsonValue>>,
+    }
+    let mut result = OrderedResult {
+        columns: rows.column_names(),
+        rows: Vec::new(),
+    };
+    while let Some(row) = rows.next().await? {
+        result.rows.push(row.values.into_iter().map(|v| match Value::from(v) {
+            Value::Blob(bytes) => serde_json::json!({"$blob": STANDARD.encode(bytes)}),
+            Value::Real(f) if !f.is_finite() => serde_json::json!({"$real":
+                if f.is_nan() { "NaN" } else if f.is_sign_positive() { "Infinity" } else { "-Infinity" }
+            }),
+            scalar => value_to_json(scalar),
+        }).collect());
+    }
+    Ok(serde_json::to_string(&result)?)
+}
+
 pub fn json_to_params(params_json: *const c_char) -> Result<Params> {
     if params_json.is_null() {
         Ok(Params::None)

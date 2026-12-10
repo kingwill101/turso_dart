@@ -57,6 +57,8 @@ void connection_dispose(void *conn_ptr);
 
 struct FFIStringResponse statement_query(void *stmt_ptr, const char *params_json);
 
+struct FFIStringResponse statement_query_result(void *stmt_ptr, const char *params_json);
+
 struct FFIU64Response statement_execute(void *stmt_ptr, const char *params_json);
 
 struct FFIU64Response statement_column_count(void *stmt_ptr);

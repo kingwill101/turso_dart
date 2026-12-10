@@ -144,6 +144,14 @@ external FFIStringResponse statement_query(
   ffi.Pointer<ffi.Char> params_json,
 );
 
+@ffi.Native<
+  FFIStringResponse Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Char>)
+>()
+external FFIStringResponse statement_query_result(
+  ffi.Pointer<ffi.Void> stmt_ptr,
+  ffi.Pointer<ffi.Char> params_json,
+);
+
 @ffi.Native<FFIResponse Function(ffi.Pointer<ffi.Void>)>()
 external FFIResponse statement_reset(ffi.Pointer<ffi.Void> stmt_ptr);
 
